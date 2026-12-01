@@ -1,8 +1,8 @@
 ---
 import Lines from '@vibebrains/site-kit/components/Lines.astro'
 import type { Lang } from '@vibebrains/site-kit/languages'
-import { localLicense, plans, weightExample, type SizeUnit } from '../config/pricing'
-import { links, seller } from '../config/site'
+import { localLicense, localQuote, plans, weightExample, type SizeUnit } from '../config/pricing'
+import { links, CABINET_URL } from '../config/site'
 import { useTranslations, type Key } from '../i18n'
 
 interface Props {
@@ -16,8 +16,8 @@ const sizeKeys: Record<SizeUnit, Key> = { mb: 'pricing.size.mb', gb: 'pricing.si
 const number = new Intl.NumberFormat(lang)
 // the memory bar is drawn at its true share, with a floor so it stays visible at all
 const memoryShare = Math.max((weightExample.memoryMb / weightExample.sessionsMb) * 100, 0.6)
-// Адрес и тема заявки на локальную версию: почта из реквизитов продавца, тема — из каталога и с экранированием для ссылки
-const localMailto = `mailto:${seller.email}?subject=${encodeURIComponent(t('pricing.local.subject'))}`
+// Локальную версию продаёт кабинет: страница ведёт на его страницу покупки, а не на почту
+const localBuyUrl = `${CABINET_URL}/license`
 ---
 
 <section class="section pricing" id="pricing" aria-labelledby="pricing-title">
@@ -67,16 +67,19 @@ const localMailto = `mailto:${seller.email}?subject=${encodeURIComponent(t('pric
 
     <p class="pilot" data-reveal><Lines text={t('pricing.pilot')} /></p>
 
-    <section class="local" id="local" aria-labelledby="local-title" data-reveal>
+    <section class="local" id="local" aria-labelledby="local-title" data-local-quote={localQuote.url} data-reveal>
       <div class="local-head">
         <h3 class="local-title" id="local-title"><Lines text={t('pricing.local.title')} /></h3>
         <p class="local-price">
-          <span class="local-amount">{t('pricing.local.price', { amount: number.format(localLicense.priceRub) })}</span>
+          <span class="local-amount" data-local-price data-price-template={t('pricing.local.price')}>{t('pricing.local.price', { amount: number.format(localLicense.promoPriceRub) })}</span>
           <span class="local-once">{t('pricing.local.once')}</span>
+        </p>
+        <p class="local-seats" data-local-seats data-seats-template={t('pricing.local.seats')} hidden>
+          {t('pricing.local.seats', { left: localLicense.promoTotal, total: localLicense.promoTotal })}
         </p>
       </div>
       <div class="local-rows"><Lines text={t('pricing.local.rows', { months: localLicense.updatesMonths, devices: localLicense.devices })} /></div>
-      <a class="btn btn--primary local-cta" href={localMailto} data-goal="local_request">{t('pricing.local.cta')}</a>
+      <a class="btn btn--primary local-cta" href={localBuyUrl} data-goal="local_request">{t('pricing.local.cta')}</a>
     </section>
 
     <div class="weight" data-reveal>
