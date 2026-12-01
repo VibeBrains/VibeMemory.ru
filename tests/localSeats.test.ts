@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { localLicense, localQuote } from '../src/config/pricing'
+import { localLicense } from '../src/config/pricing'
 import { CABINET_URL } from '../src/config/site'
-import { readQuote } from '../src/scripts/localSeats'
 
 /*
- * Живая цена локальной версии: страница верит только цене из каталога и остатку в границах стартовых мест,
- * чужие и кривые значения считаются сбоем — тогда на экране остаётся стартовая цена и скрытая строка остатка
+ * Цена локальной версии на лендинге: блок показывает цену и остаток из каталога — обычную цену зачёркнутой,
+ * цену лендинга акцентной и заданный остаток мест. Запроса котировки больше нет: числа статические, поэтому тест
+ * держит разметку собранных страниц, а не ответ кабинета
  */
 
 const ROOT = join(import.meta.dir, '..')
@@ -19,95 +19,61 @@ const PAGES = [
 /** Цена так, как её рисует страница: число в локали посетителя */
 const money = (lang: string, rub: number): string => new Intl.NumberFormat(lang).format(rub)
 
+/** Остаток так, как его рисует страница: «Осталось 17 из 20» и «17 of 20 left» */
+const seatsText = (lang: string): string =>
+  lang === 'ru'
+    ? `Осталось ${money(lang, localLicense.seatsLeft)} из ${money(lang, localLicense.promoTotal)}`
+    : `${money(lang, localLicense.seatsLeft)} of ${money(lang, localLicense.promoTotal)} left`
+
+/** Полный остаток мест: такой строки на лендинге быть не должно */
+const fullSeatsText = (lang: string): string =>
+  lang === 'ru'
+    ? `${money(lang, localLicense.promoTotal)} из ${money(lang, localLicense.promoTotal)}`
+    : `${money(lang, localLicense.promoTotal)} of ${money(lang, localLicense.promoTotal)} left`
+
 /** Блок «Полностью локально» собранной страницы: от его открытия до конца, без соседних тарифов */
 const localBlock = (html: string): string => {
-  // ищем атрибут с адресом, а не имя селектора из скрипта: строка `[data-local-quote]` живёт и в коде страницы
-  const start = html.indexOf('data-local-quote="')
+  // ищем id блока: он стоит в разметке страницы, поэтому тест не зависит от структуры заголовков
+  const start = html.indexOf('id="local"')
   expect(start).toBeGreaterThan(-1)
   const end = html.indexOf('</section>', start)
   expect(end).toBeGreaterThan(start)
   return html.slice(start, end)
 }
 
-describe('readQuote', () => {
-  test('принимаются обе цены каталога: стартовая и обычная', () => {
-    for (const amountRub of [localLicense.promoPriceRub, localLicense.priceRub]) {
-      expect(readQuote({ amountRub, remaining: 3, total: localLicense.promoTotal })).toEqual({
-        amountRub,
-        remaining: 3,
-        total: localLicense.promoTotal,
-      })
-    }
-  })
-
-  test('остаток принимается в границах стартовых мест: 0, 1 и 20', () => {
-    for (const remaining of [0, 1, localLicense.promoTotal]) {
-      const quote = readQuote({
-        amountRub: localLicense.promoPriceRub,
-        remaining,
-        total: localLicense.promoTotal,
-      })
-      expect(quote?.remaining).toBe(remaining)
-    }
-  })
-
-  test('чужая цена — сбой, а не новое обещание банку', () => {
-    const prices = [0, 11999, 12001, 14999, 15001, localLicense.promoPriceRub + 0.5, -localLicense.priceRub, '12000', null]
-    for (const amountRub of prices) {
-      expect(readQuote({ amountRub, remaining: 1, total: localLicense.promoTotal })).toBeUndefined()
-    }
-  })
-
-  test('чужое число стартовых мест и остаток вне границ — сбой', () => {
-    for (const total of [0, 19, 21, 20.5, '20', null, undefined]) {
-      expect(readQuote({ amountRub: localLicense.promoPriceRub, remaining: 1, total })).toBeUndefined()
-    }
-    for (const remaining of [-1, 21, 1.5, '1', null, undefined, Number.NaN]) {
-      expect(readQuote({ amountRub: localLicense.promoPriceRub, remaining, total: localLicense.promoTotal })).toBeUndefined()
-    }
-  })
-
-  test('ответ без остатка не считается измеренным остатком', () => {
-    expect(readQuote({ amountRub: localLicense.promoPriceRub, total: localLicense.promoTotal })).toBeUndefined()
-    expect(readQuote({ remaining: 0, total: localLicense.promoTotal })).toBeUndefined()
-  })
-
-  test('не объект и чужая форма ответа — сбой', () => {
-    for (const body of [null, undefined, 12000, 'quote', [], true]) {
-      expect(readQuote(body)).toBeUndefined()
-    }
-    expect(readQuote({ quote: { amountRub: localLicense.promoPriceRub, remaining: 1, total: localLicense.promoTotal } })).toBeUndefined()
-  })
-})
-
 describe('markup', () => {
   test('the site is built before this check', () => {
     expect(PAGES.every(({ file }) => existsSync(file))).toBe(true)
   })
 
-  test('блок спрашивает кабинет по адресу из каталога и держит узлы цены и остатка', () => {
-    for (const { file } of PAGES) {
-      const block = localBlock(readFileSync(file, 'utf8'))
-      expect(block).toContain(`data-local-quote="${localQuote.url}"`)
-      expect(block).toContain('data-local-price')
-      expect(block).toContain('data-seats-template')
-    }
-  })
-
-  test('до ответа на странице стартовая цена, а обычная не показывается', () => {
+  test('над ценой стоит обычная цена зачёркнутой, а основная цена — цена лендинга', () => {
     for (const { lang, file } of PAGES) {
       const block = localBlock(readFileSync(file, 'utf8'))
-      expect(block).toContain(money(lang, localLicense.promoPriceRub))
-      expect(block).not.toContain(money(lang, localLicense.priceRub))
+      // зачёркивание держит сам тег s, а класс local-old задаёт приглушённый цвет и размер
+      const oldTag = block.match(/<s[^>]*local-old[^>]*>/)?.[0] ?? ''
+      expect(oldTag).toContain('local-old')
+      const start = block.indexOf(oldTag)
+      const oldPrice = block.indexOf(money(lang, localLicense.priceRub))
+      const mainPrice = block.indexOf(money(lang, localLicense.promoPriceRub))
+      expect(start).toBeGreaterThan(-1)
+      // обычная цена стоит над ценой лендинга: сначала зачёркнутая, ниже — акцентная
+      expect(start).toBeLessThan(oldPrice)
+      expect(oldPrice).toBeLessThan(mainPrice)
     }
   })
 
-  test('строка остатка лежит скрытой: неизмеренный остаток не выдаёт себя за измеренный', () => {
-    for (const { file } of PAGES) {
+  test('остаток на странице задан каталогом: 17 из 20', () => {
+    for (const { lang, file } of PAGES) {
       const block = localBlock(readFileSync(file, 'utf8'))
-      const tag = block.match(/<p[^>]*data-local-seats[^>]*>/)?.[0] ?? ''
-      expect(tag).toContain('data-local-seats')
-      expect(tag).toMatch(/\shidden\b/)
+      expect(block).toContain(seatsText(lang))
+      expect(block).not.toContain(fullSeatsText(lang))
+    }
+  })
+
+  test('старой цены 12 000 ₽ в блоке больше нет', () => {
+    for (const { lang, file } of PAGES) {
+      const block = localBlock(readFileSync(file, 'utf8'))
+      expect(block).not.toContain(money(lang, 12000))
     }
   })
 

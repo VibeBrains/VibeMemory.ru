@@ -1,7 +1,7 @@
 ---
 import Lines from '@vibebrains/site-kit/components/Lines.astro'
 import type { Lang } from '@vibebrains/site-kit/languages'
-import { localLicense, localQuote, plans, weightExample, type SizeUnit } from '../config/pricing'
+import { localLicense, plans, weightExample, type SizeUnit } from '../config/pricing'
 import { links, CABINET_URL } from '../config/site'
 import { useTranslations, type Key } from '../i18n'
 
@@ -67,16 +67,15 @@ const localBuyUrl = `${CABINET_URL}/license`
 
     <p class="pilot" data-reveal><Lines text={t('pricing.pilot')} /></p>
 
-    <section class="local" id="local" aria-labelledby="local-title" data-local-quote={localQuote.url} data-reveal>
+    <section class="local" id="local" aria-labelledby="local-title" data-reveal>
       <div class="local-head">
         <h3 class="local-title" id="local-title"><Lines text={t('pricing.local.title')} /></h3>
+        <s class="local-old">{t('pricing.local.price', { amount: number.format(localLicense.priceRub) })}</s>
         <p class="local-price">
-          <span class="local-amount" data-local-price data-price-template={t('pricing.local.price')}>{t('pricing.local.price', { amount: number.format(localLicense.promoPriceRub) })}</span>
+          <span class="local-amount">{t('pricing.local.price', { amount: number.format(localLicense.promoPriceRub) })}</span>
           <span class="local-once">{t('pricing.local.once')}</span>
         </p>
-        <p class="local-seats" data-local-seats data-seats-template={t('pricing.local.seats')} hidden>
-          {t('pricing.local.seats', { left: localLicense.promoTotal, total: localLicense.promoTotal })}
-        </p>
+        <p class="local-seats">{t('pricing.local.seats', { left: number.format(localLicense.seatsLeft), total: number.format(localLicense.promoTotal) })}</p>
       </div>
       <div class="local-rows"><Lines text={t('pricing.local.rows', { months: localLicense.updatesMonths, devices: localLicense.devices })} /></div>
       <a class="btn btn--primary local-cta" href={localBuyUrl} data-goal="local_request">{t('pricing.local.cta')}</a>
@@ -398,6 +397,15 @@ const localBuyUrl = `${CABINET_URL}/license`
     line-height: 1.2;
   }
 
+  /* Обычная цена над ценой лендинга: зачёркнутая и приглушённая, чтобы выгода была видна */
+  .local-old {
+    color: var(--fg-faint);
+    font-family: var(--font-accent);
+    font-size: 18px;
+    line-height: 1.2;
+    text-decoration: line-through;
+  }
+
   .local-price {
     display: flex;
     flex-wrap: wrap;
@@ -416,6 +424,11 @@ const localBuyUrl = `${CABINET_URL}/license`
   .local-once {
     color: var(--fg-faint);
     font-size: 15px;
+  }
+
+  .local-seats {
+    color: var(--fg-faint);
+    font-size: 14px;
   }
 
   .local-rows {
