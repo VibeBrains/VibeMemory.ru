@@ -18,6 +18,7 @@ interface RecordKeys {
 
 /** Catalog keys of every public record, keyed by its public ID */
 export const changelogKeys: Record<string, RecordKeys> = {
+  '0.22.0': { title: 'changelog.0.22.0.title', summary: 'changelog.0.22.0.summary', details: 'changelog.0.22.0.details' },
   '0.21.0': { title: 'changelog.0.21.0.title', summary: 'changelog.0.21.0.summary', details: 'changelog.0.21.0.details' },
   '0.20.0': { title: 'changelog.0.20.0.title', summary: 'changelog.0.20.0.summary', details: 'changelog.0.20.0.details' },
   '0.19.6': { title: 'changelog.0.19.6.title', summary: 'changelog.0.19.6.summary', details: 'changelog.0.19.6.details' },
@@ -55,6 +56,7 @@ export const changelogKeys: Record<string, RecordKeys> = {
 
 /** Public records with their release days, newest first */
 const ORDER: readonly { id: string; date: string }[] = [
+  { id: '0.22.0', date: '2026-12-18' },
   { id: '0.21.0', date: '2026-12-01' },
   { id: '0.20.0', date: '2026-12-01' },
   { id: '0.19.6', date: '2026-11-28' },
